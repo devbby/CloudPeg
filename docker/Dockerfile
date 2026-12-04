@@ -1,5 +1,6 @@
 # Stage 1: Build the application
-FROM alpine:latest AS build
+# alpine 3.23 - dotnet9 in repos
+FROM alpine:3.23 AS build
 
 RUN apk update && \
     apk upgrade && \
