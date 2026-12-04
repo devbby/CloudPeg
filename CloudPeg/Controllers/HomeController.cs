@@ -22,15 +22,17 @@ public class HomeController : Controller
     private readonly IProcessingOptionsService _processingOptionsService;
     private readonly IProcessingQueue _processingQueueService;
     private readonly ISupportedCodecService _supportedCodecService;
+    private readonly IProcessingService _processingService;
 
     public HomeController(ILogger<HomeController> logger, IFsService fsService, IProcessingOptionsService processingOptionsService,
-        IProcessingQueue processingQueueService, ISupportedCodecService  supportedCodecService)
+        IProcessingQueue processingQueueService, ISupportedCodecService  supportedCodecService, IProcessingService processingService)
     {
         _logger = logger;
         _fsService = fsService;
         _processingOptionsService = processingOptionsService;
         _processingQueueService = processingQueueService;
         _supportedCodecService = supportedCodecService;
+        _processingService = processingService;
     }
     
     [HttpPost]
@@ -91,6 +93,20 @@ public class HomeController : Controller
             
         } 
         return Json(new { });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> GetProcessorCommand([FromBody] ProcessFileCommand command)
+    {
+        var resource = await _fsService.GetFileRealPath(command.FilePath);
+        var parentDir = _fsService.GetParentDirectory(resource);
+        var mediaInfo = await FFProbe.AnalyseAsync(resource.RealPath); 
+        var processRequest = new ProcessingRequest(resource, 
+            command.Template, parentDir, mediaInfo, command.VideoStreams, command.AudioStreams, command.SubtitleStreams,  command.IsSample);
+        
+        var commandText = await _processingService.GetProcessingCommand(new List<ProcessingInfo>() { new ProcessingInfo(processRequest) });
+        
+        return Json(new {command = commandText});
     }
 
     public async Task<IActionResult> GetSupportedCodecs()

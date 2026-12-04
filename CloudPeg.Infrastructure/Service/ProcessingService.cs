@@ -58,16 +58,27 @@ public class ProcessingService : IProcessingService
         
     }
 
-    private async Task ProcessItem(ProcessingInfo item)
+    public Task<string> GetProcessingCommand(List<ProcessingInfo> items)
     {
-        item.Status =  ProcessingStatus.Processing;
-        var template = item.ProcessRequest.Template;
-        var sampleDuration = 5;
-        var outputName = item.ProcessRequest.Resource.BaseName.Split(item.ProcessRequest.Resource.Extension)[0] + " "+item.ProcessRequest.Template.EncoderVideoCodec+".mkv";
-        var inputPath = item.ProcessRequest.Resource.RealPath;
-        if(item.ProcessRequest.IsSample)
+        var command = "";
+        foreach (var processingInfo in items)
         {
-            var info = new FileInfo(item.ProcessRequest.Resource.RealPath);
+            command += "ffmpeg "+  GetArgumentProcessor(processingInfo).Arguments + Environment.NewLine + Environment.NewLine + ""; 
+        }
+        return Task.FromResult(command);
+    }
+
+    private async Task ProcessItem(ProcessingInfo itemToProcess)
+    {
+        itemToProcess.Status =  ProcessingStatus.Processing;
+        var template = itemToProcess.ProcessRequest.Template;
+        var sampleDuration = 5;
+        var outputName = itemToProcess.ProcessRequest.Resource.BaseName.Split(itemToProcess.ProcessRequest.Resource.Extension)[0] 
+                         + " "+itemToProcess.ProcessRequest.Template.EncoderVideoCodec+".mkv";
+        var inputPath = itemToProcess.ProcessRequest.Resource.RealPath;
+        if(itemToProcess.ProcessRequest.IsSample)
+        {
+            var info = new FileInfo(itemToProcess.ProcessRequest.Resource.RealPath);
             var subOutputName = Path.Join(info.Directory.FullName, info.Name.Split(info.Extension)[0] + "_sample" + info.Extension);
             // await FFMpeg.SubVideoAsync(item.ProcessRequest.Resource.RealPath,
             //     subOutputName,
@@ -97,15 +108,34 @@ public class ProcessingService : IProcessingService
                     Console.WriteLine($"Creating sample: {percentage}%");
 
                 }, TimeSpan.FromMinutes(sampleDuration))
-                .CancellableThrough(item.ProcessRequest.Token);
+                .CancellableThrough(itemToProcess.ProcessRequest.Token);
             
             var sampleFfmpegLine = $"ffmpeg {sampleProcessor.Arguments} ";
             Console.WriteLine(sampleFfmpegLine);
             await sampleProcessor.ProcessAsynchronously();
             inputPath = subOutputName;
-            outputName = item.ProcessRequest.Resource.BaseName.Split(item.ProcessRequest.Resource.Extension)[0] + " "+item.ProcessRequest.Template.EncoderVideoCodec+"_sample.mkv";
+            outputName = itemToProcess.ProcessRequest.Resource.BaseName.Split(itemToProcess.ProcessRequest.Resource.Extension)[0] + " "+itemToProcess.ProcessRequest.Template.EncoderVideoCodec+"_sample.mkv";
         }
         
+        var processor = GetArgumentProcessor(itemToProcess);
+
+        var ffmpegLine = $"ffmpeg {processor.Arguments} ";
+        Console.WriteLine(ffmpegLine);
+
+        itemToProcess.Info += $"{Environment.NewLine}{Environment.NewLine} {ffmpegLine} {Environment.NewLine}";
+        
+        await processor.ProcessAsynchronously();
+        
+        
+    }
+
+    private static FFMpegArgumentProcessor GetArgumentProcessor(ProcessingInfo itemToProcess  )
+    {
+        var outputName = itemToProcess.ProcessRequest.Resource.BaseName.Split(itemToProcess.ProcessRequest.Resource.Extension)[0] 
+                         + " "+itemToProcess.ProcessRequest.Template.EncoderVideoCodec+".mkv";
+        
+        string inputPath = itemToProcess.ProcessRequest.Resource.RealPath;
+        ConversionTemplate template = itemToProcess.ProcessRequest.Template;
         var processor = FFMpegArguments
             .FromFileInput(inputPath, true, options =>
             {
@@ -139,7 +169,7 @@ public class ProcessingService : IProcessingService
                 }
                 
             })
-            .OutputToFile(Path.Join(item.ProcessRequest.ParentDir, outputName),true, options =>
+            .OutputToFile(Path.Join(itemToProcess.ProcessRequest.ParentDir, outputName),true, options =>
             {
                 
                 if (template.UseHardwareEncoding)
@@ -149,8 +179,8 @@ public class ProcessingService : IProcessingService
                         {
                             if (argument is IScaleCodecArgument scaleArg)
                             {
-                                if(item.ProcessRequest.MediaInfo?.PrimaryVideoStream.Height == scaleArg.Height && 
-                                   item.ProcessRequest.MediaInfo?.PrimaryVideoStream.Width == scaleArg.Width)
+                                if(itemToProcess.ProcessRequest.MediaInfo?.PrimaryVideoStream.Height == scaleArg.Height && 
+                                   itemToProcess.ProcessRequest.MediaInfo?.PrimaryVideoStream.Width == scaleArg.Width)
                                 {
                                     Console.WriteLine("Skipping scale filter, original and target size match!");
                                     options.WithCustomArgument(scaleArg.GetScalelessArgument());
@@ -167,11 +197,11 @@ public class ProcessingService : IProcessingService
                     .WithVideoCodec(template.EncoderVideoCodec)
                     .WithAudioCodec("libopus")
                     .ForceFormat("matroska");          
-                    // .WithVideoFilters(filter =>
-                    // {
-                    //     // software only filters
-                    //     // filter.Scale(VideoSize.Ed);
-                    // });
+                // .WithVideoFilters(filter =>
+                // {
+                //     // software only filters
+                //     // filter.Scale(VideoSize.Ed);
+                // });
                 // options.WithCustomArgument("-vf scale_vaapi=w=-1:h=480");
                 // foreach (var streamIndex in item.ProcessRequest.AudioStreams)
                 // {
@@ -190,9 +220,9 @@ public class ProcessingService : IProcessingService
                 
                 
                 options.SelectStreams(
-                    item.ProcessRequest.VideoStreams
-                        .Union(item.ProcessRequest.AudioStreams)
-                        .Union(item.ProcessRequest.SubtitleStreams)
+                    itemToProcess.ProcessRequest.VideoStreams
+                        .Union(itemToProcess.ProcessRequest.AudioStreams)
+                        .Union(itemToProcess.ProcessRequest.SubtitleStreams)
                     // item.ProcessRequest.MediaInfo.VideoStreams.Select(x=>x.Index)
                     // .Union(item.ProcessRequest.MediaInfo.AudioStreams.Select(x=>x.Index)
                     // .Union(item.ProcessRequest.MediaInfo.SubtitleStreams.Select(x=>x.Index))
@@ -201,34 +231,26 @@ public class ProcessingService : IProcessingService
             })
             .NotifyOnProgress((percentage) =>
             {
-                if (item.ProcessRequest.ProcessingStarted == default)
+                if (itemToProcess.ProcessRequest.ProcessingStarted == default)
                 {
-                    item.ProcessRequest.ProcessingStarted = DateTime.Now;
+                    itemToProcess.ProcessRequest.ProcessingStarted = DateTime.Now;
                 }
 
-                var passed = DateTime.Now - item.ProcessRequest.ProcessingStarted;
-                item.ProcessRequest.Progress = percentage;
+                var passed = DateTime.Now - itemToProcess.ProcessRequest.ProcessingStarted;
+                itemToProcess.ProcessRequest.Progress = percentage;
                 var eta = CloudPeg.Application.Utility.EtaUtility.EstimateRemainingTime(percentage, passed);
-                item.ProcessRequest.Eta =
+                itemToProcess.ProcessRequest.Eta =
                     $"{eta.Hours:00}:{eta.Minutes:00}:{eta.Seconds:00} ";
                 
                 // Console.WriteLine($"Progress: {percentage}%");
                 if (percentage >= 100)
                 {
-                    item.Status = ProcessingStatus.Completed;
-                    item.ProcessRequest.ProcessingEnded = DateTime.Now;
+                    itemToProcess.Status = ProcessingStatus.Completed;
+                    itemToProcess.ProcessRequest.ProcessingEnded = DateTime.Now;
                 }
                 
-            }, item.ProcessRequest.IsSample? TimeSpan.FromMinutes(sampleDuration) : item.ProcessRequest.MediaInfo.Duration) 
-            .CancellableThrough(item.ProcessRequest.Token);
-
-        var ffmpegLine = $"ffmpeg {processor.Arguments} ";
-        Console.WriteLine(ffmpegLine);
-
-        item.Info += $"{Environment.NewLine}{Environment.NewLine} {ffmpegLine} {Environment.NewLine}";
-        
-        await processor.ProcessAsynchronously();
-        
-        
+            },  itemToProcess.ProcessRequest.MediaInfo.Duration) 
+            .CancellableThrough(itemToProcess.ProcessRequest.Token);
+        return processor;
     }
 }

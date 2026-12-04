@@ -21,6 +21,7 @@ export default defineComponent({
     currentView: string,
     selectedItems: any[],
     selectedItem: ProcessingInfo | undefined,
+    selectedResources: ProcessingInfo[],
     queue: QueueItem[] | undefined,
     selectedQueueItem: QueueItem | undefined,
     templates: any,
@@ -35,8 +36,10 @@ export default defineComponent({
     argTypes: any[],
     addingToArgs: any [],
     addCustomArgumentText: string,
+    processorCommand: string,
   }{
     return {
+      selectedResources: [],
       request: "/fs",
       selectedItems: [],
       currentView: 'main2',
@@ -55,6 +58,7 @@ export default defineComponent({
       argTypes: [],
       addingToArgs: [],
       addCustomArgumentText: '',
+      processorCommand: ''
     }
   },
 
@@ -123,8 +127,47 @@ export default defineComponent({
   computed:{
 
   },
+  
+  watch: {
+    async selectedTemplate(value){
+ 
+      await this.updateProcessorCommand();
+      
+    }
+  },
 
   methods:{
+    
+    async updateProcessorCommand(){
+
+      if(this.selectedItem !== undefined){
+        let videoStreams: number[] = [];
+        for (const element of $("input.video-toggle:checked")) {
+          let i = $(element).attr("index");
+          if(i !== undefined)
+            videoStreams.push( parseInt(i) );
+        }
+
+        let audioStreams: number[] = [];
+        for (const element of $("input.audio-toggle:checked")) {
+          let i = $(element).attr("index");
+          if(i !== undefined)
+            audioStreams.push( parseInt(i));
+        }
+
+        let subtitleStreams: number[] = [];
+        for (const element of $("input.sub-toggle:checked")) {
+          let i = $(element).attr("index");
+          if(i !== undefined)
+            subtitleStreams.push( parseInt(i));
+        }
+
+        this.processorCommand = await this.getProcessorCommand(this.selectedItem, this.selectedTemplate, videoStreams,
+            audioStreams, subtitleStreams )
+
+      }
+
+    },
 
     handleSelectButton(){
 
@@ -147,14 +190,21 @@ export default defineComponent({
     },
     
     async onResourceSelected(items: any) {
-      
-      this.selectedItem = new ProcessingInfo(items[0], true);
+      let infos = [];
+      for (const item of items) {
+        let info = new ProcessingInfo(item);
+        infos.push(info);
+      }
+      this.selectedResources = infos;
+      this.selectedItem = infos.length === 1 ?  infos[0] : undefined;
       
       try {
-        let mediaInfo = await this.getMediaInfo(this.selectedItem) ;
-        if(mediaInfo !== undefined) {
-          this.selectedItem.setMediaInfo(mediaInfo);
-        }
+        if(this.selectedItem !== undefined){
+          let mediaInfo = await this.getMediaInfo(this.selectedItem) ;
+          if(mediaInfo !== undefined) {
+            this.selectedItem.setMediaInfo(mediaInfo);
+          }
+        }        
       }catch (e){
         console.log(e)
       }
@@ -199,8 +249,7 @@ export default defineComponent({
       $(this.modalProcessInfo).modal("show")
       
     },
-
-
+ 
     showAddTemplateArgumentModal(args: any){
       
       if(args === null || args === undefined)
@@ -209,34 +258,43 @@ export default defineComponent({
       $(this.modalAddCustomArg).modal("show")
       
     },
-    onAddCustomArg(){
+
+    async onAddCustomArg(){
 
       this.addingToArgs.push( {
         
         'type': this.selectedArgType.type,
         argument: this.addCustomArgumentText
       })
+      
+      await this.updateProcessorCommand();
+      
       $(this.modalAddCustomArg).modal("hide")
     },
 
-    onDeleteHwDecoderArg( arg: any) {
+    async onDeleteHwDecoderArg( arg: any) {
       let itemIndex = this.selectedTemplate.hwDecoderArguments.indexOf(arg)
+
       this.selectedTemplate.hwDecoderArguments.splice(itemIndex, 1)
+      await this.updateProcessorCommand();
     },
-    
-    onDeleteHwEncoderArg(arg: any) {
+
+    async onDeleteHwEncoderArg(arg: any) {
       let itemIndex = this.selectedTemplate.hwEncoderArguments.indexOf(arg)
+
       this.selectedTemplate.hwEncoderArguments.splice(itemIndex, 1)
+      await this.updateProcessorCommand();
       
     },
-    
-    onDeleteGenericArg(arg: any) {
+
+    async onDeleteGenericArg(arg: any) {
 
       let itemIndex = this.selectedTemplate.decoderArguments.indexOf(arg)
+
       this.selectedTemplate.decoderArguments.splice(itemIndex, 1)
+      await this.updateProcessorCommand();
     },
-    
-    
+     
     
     async onProcessingCancelled(item: QueueItem){
       
@@ -451,6 +509,39 @@ export default defineComponent({
       });
     },
 
+    async getProcessorCommand(item: ProcessingInfo, selectedTemplate: any, videoStreams: number[], audioStreams: number[], subtitleStreams: number[] ) : Promise<string>   {
+
+      let data ={
+        filePath: item.file.path,
+        template: selectedTemplate,
+        videoStreams,
+        audioStreams,
+        subtitleStreams 
+      }
+       
+      return fetch(`/Home/GetProcessorCommand`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify(data)})
+          .then(async (response) => {
+            if (response.ok) {
+              return response.json();
+            }
+            let errorBody = "";
+            await response.text().then(body => {
+              errorBody = body;
+            });
+            throw new Error(errorBody);
+          }).then(async value => { 
+            return value?.command;
+          }).catch(error => {
+            alert(error);
+            return undefined;
+          });
+    },
+
     getFormattedDateTime(date: string){
       
       // return moment(date).format("DD/MM/YYYY HH:mm:ss")
@@ -486,6 +577,7 @@ export default defineComponent({
         return s.substr(s.length-size);
       }
   }
+  
 });
  
 </script>
@@ -736,7 +828,8 @@ export default defineComponent({
           </div>
           
           <div class="grid template-grid">
-            <div>
+            <div class="mt-2">
+              <small class="text-uppercase fw-bold">HW Decoder Arguments</small>
               <div class="form-check" >
                 <input v-model="selectedTemplate.useHardwareDecoding" :disabled="!overrideTemplate" :class="{ 'disabled': !overrideTemplate, 'form-check-input':true }" type="checkbox" value="" id="checkOverrideTemplate">
                 <label class="form-check-label" for="checkOverrideTemplate">
@@ -744,7 +837,7 @@ export default defineComponent({
                 </label>
               </div>
               
-              <div>
+              <div >
                 <div v-for="arg in selectedTemplate.hwDecoderArguments">
                    <div class="input-group input-group-sm mb-1">
                      <span class="input-group-text"  >{{arg.type}}</span>
@@ -762,7 +855,8 @@ export default defineComponent({
               
             </div>
             
-            <div>
+            <div class="mt-2">
+              <small class="text-uppercase fw-bold">Encoder Arguments</small>
               <div class="form-check">
                 <input v-model="selectedTemplate.useHardwareEncoding" :disabled="!overrideTemplate" :class="{ 'disabled': !overrideTemplate, 'form-check-input':true }" type="checkbox" value="" id="checkOverrideTemplate">
                 <label class="form-check-label" for="checkOverrideTemplate">
@@ -791,7 +885,8 @@ export default defineComponent({
             
             
             <div :class="{ 'disabled': !overrideTemplate }">
-              <div>
+              <div class="mt-2">
+              <small class="text-uppercase fw-bold">Decoder Arguments (software)</small>
                 <div v-for="arg in selectedTemplate.decoderArguments">
                   <div class="input-group input-group-sm mb-1">
                     <span class="input-group-text"  >{{arg.type}}</span>
@@ -814,9 +909,10 @@ export default defineComponent({
       </div>
     </div>
     
-    <div class="row">
+    <div class="row mt-5">
       <div class="col">
-        <div style="height: 300px"></div>
+        <small class="text-uppercase fw-bold">FFMPEG command</small>
+        <div style="height: 300px">{{processorCommand}}</div>
       </div>
     </div>
   </div>
@@ -861,11 +957,11 @@ export default defineComponent({
             <span class="input-group-text"  >Parameter</span>
             <input type="text"   :class="{  'form-control':true }" v-model="addCustomArgumentText"   >
           </div>
-
-
+ 
           <button  type="button" v-on:click="onAddCustomArg()"  :disabled="!overrideTemplate" :class="{'template-arg-delete':true, 'btn':true, 'btn-danger':true, 'disabled': !overrideTemplate, 'form-control':true }">
             Add
           </button>
+        
         </div>
         <div class="modal-footer">
         </div>
@@ -915,4 +1011,5 @@ export default defineComponent({
   
   #fs-container {   
   }
+  
 </style>
