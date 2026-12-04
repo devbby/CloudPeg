@@ -215,7 +215,7 @@ public class ProcessingService : IProcessingService
                 // {
                 //     options.SelectStream(streamIndex, 0 , Channel.Subtitle);
                 // }
-
+                
                 
                 
                 
@@ -228,6 +228,11 @@ public class ProcessingService : IProcessingService
                     // .Union(item.ProcessRequest.MediaInfo.SubtitleStreams.Select(x=>x.Index))
                     // )
                 );
+                
+                foreach (var argument in template.HwEncoderArguments)
+                {
+                    options.WithCustomArgument(argument.Argument);
+                }
             })
             .NotifyOnProgress((percentage) =>
             {
