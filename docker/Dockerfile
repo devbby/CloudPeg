@@ -42,32 +42,28 @@ WORKDIR "/src/CloudPeg"
 RUN dotnet publish "./CloudPeg.csproj" -c Release -o /app/publish_output /p:UseAppHost=false
 
 
-FROM fedora:latest AS final
+FROM fedora:44 AS final
 
 # Install required packages using dnf
 # 'dnf' is the package manager for Fedora.
 # 'dnf install -y' is the equivalent of 'apt-get install -y'.
 # The package names are different and will need to be looked up.
-RUN dnf update -y && \
-    dnf install -y \
-    wget \
-    gnupg2 \
-    ffmpeg && \
-    dnf clean all
 
-# To install Intel Media VA Driver, you'll need to enable the RPM Fusion non-free repository.
-# This is the Fedora equivalent of adding a PPA or custom repository.
+# Enable RPM Fusion (free + nonfree) first so full codecs and Intel media packages are available
 RUN dnf install -y \
     https://download1.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm \
     https://download1.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-$(rpm -E %fedora).noarch.rpm && \
-    dnf update -y && \
+    dnf upgrade -y && \
     dnf install -y \
-    intel-media-driver && \
+    wget \
+    gnupg2 \
+    intel-media-driver \
+    libva-utils && \
+    dnf swap -y ffmpeg-free ffmpeg --allowerasing && \
     dnf clean all
 
 # For the .NET runtime, you will need to add the Microsoft package repository for Fedora.
-RUN rpm -Uvh https://packages.microsoft.com/config/fedora/39/packages-microsoft-prod.rpm && \
-    dnf install -y \
+RUN dnf install -y \
     dotnet-sdk-9.0 && \
     dnf clean all
 
