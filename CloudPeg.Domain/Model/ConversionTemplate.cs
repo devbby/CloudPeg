@@ -12,8 +12,7 @@ public class ConversionTemplate
     public bool UseHardwareEncoding { get; set; }
     public string HwDevice { get; set; }
     
-    public List<ICodecArgument> HwDecoderArguments { get; set; }
-    
-    public List<ICodecArgument> DecoderArguments { get; set; }
-    public List<ICodecArgument> HwEncoderArguments { get; set; }
+    public List<ICodecArgument> HwDecoderArguments { get; set; } = new List<ICodecArgument>();
+    public List<ICodecArgument> DecoderArguments { get; set; } = new List<ICodecArgument>();
+    public List<ICodecArgument> HwEncoderArguments { get; set; } = new List<ICodecArgument>();
 }

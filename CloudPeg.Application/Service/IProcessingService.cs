@@ -7,4 +7,6 @@ public interface IProcessingService
     Task BeginProcessing();
 
     Task ProcessItems(List<ProcessingInfo> items);
+    
+    Task<string> GetProcessingCommand(List<ProcessingInfo> items);
 }

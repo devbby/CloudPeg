@@ -1,12 +1,10 @@
 export class ProcessingInfo{
     mediaInfo: MediaInfo | undefined;
-    constructor(item: any, hardwareAcceleration: boolean) {
+    constructor(item: any ) {
         this.file = item;
-        this.hwAcceleration = hardwareAcceleration;
     }
 
     file: any
-    hwAcceleration: boolean
     
     setMediaInfo(info: MediaInfo){
         this.mediaInfo = info;        
