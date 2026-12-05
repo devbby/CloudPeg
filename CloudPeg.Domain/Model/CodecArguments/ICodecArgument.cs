@@ -1,7 +1,6 @@
 using System.Text.Json.Serialization;
-using CloudPeg.Domain.Model.CodecArguments;
 
-namespace CloudPeg.Domain.Model;
+namespace CloudPeg.Domain.Model.CodecArguments;
 
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(GenericCodecArgument), "generic")]
@@ -21,5 +20,6 @@ public interface IScaleCodecArgument : ICodecArgument
     public int Width { get; set; }
 
     public int Height { get; set; }
-    string GetScalelessArgument();
+    public string GetScalelessArgument();
+    public string GetScaledArgument();
 }
