@@ -108,6 +108,20 @@ public class HomeController : Controller
         
         return Json(new {command = commandText});
     }
+    
+    [HttpPost]
+    public async Task<IActionResult> AddConversionTemplate([FromBody] TemplateCommand command)
+    {
+        await _processingOptionsService.AddTemplate(command.Template);
+        return Json(new { });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> DeleteConversionTemplate([FromBody] TemplateCommand command)
+    {
+        await _processingOptionsService.DeleteTemplate(command.Template);
+        return Json(new { });
+    }
 
     public async Task<IActionResult> GetSupportedCodecs()
     {

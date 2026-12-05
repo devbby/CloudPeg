@@ -1,3 +1,5 @@
+using CloudPeg.Domain.Model.CodecArguments;
+
 namespace CloudPeg.Domain.Model;
 
 public class ScaleQsvCodecArgument : IScaleCodecArgument
@@ -15,6 +17,11 @@ public class ScaleQsvCodecArgument : IScaleCodecArgument
     {
         return   $"-vf hwupload,format=nv12";
          
+    }
+
+    public string GetScaledArgument()
+    {
+        return Argument;
     }
 
     public string Type { get; set; } = "scale_qsv";

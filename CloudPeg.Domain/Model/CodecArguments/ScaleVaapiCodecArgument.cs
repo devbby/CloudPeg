@@ -11,25 +11,33 @@ public class ScaleVaapiCodecArgument : IScaleCodecArgument
 
     public string Argument
     {
-        get => _argument + $",scale_vaapi=w={Width}:h={Height}";
-        set => _argument = value;
+        get => GetScaledArgument();
+        set {}
     }
 
     public ScaleVaapiCodecArgument(int width, int height)
     {
         Width = width;
         Height = height;
-        _argument = $"-vf format=nv12|yuv420p,hwupload";
+        _argument = $"-vf format=nv12,hwupload";
     }
 
     public ScaleVaapiCodecArgument()
     {
-        
+        _argument = $"-vf format=nv12,hwupload";
+    }
+    
+    public string GetScaledArgument()
+    {
+        return _argument + $",scale_vaapi=w={Width}:h={Height}";
     }
     
     public string GetScalelessArgument()
     {
-        return _argument.Replace($",scale_vaapi=w={Width}:h={Height}", "").Replace($"scale_vaapi=w={Width}:h={Height},","");
+        var arg = ""+ _argument;
+        return arg
+            .Replace($",scale_vaapi=w={Width}:h={Height}", "")
+            .Replace($"scale_vaapi=w={Width}:h={Height},","");
     }
 
    

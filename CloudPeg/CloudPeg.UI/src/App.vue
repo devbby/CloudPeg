@@ -241,6 +241,26 @@ export default defineComponent({
             audioStreams, subtitleStreams, this.isSample )
       }
     },
+    
+    async onSaveTemplate(){
+
+      let name = prompt("Enter name", this.selectedTemplate.name);
+      if(name === '') return;
+      
+      this.selectedTemplate.name = name;
+      await this.saveTemplate(this.selectedTemplate);
+      
+      this.templates = await this.getConversionTemplates();
+    },
+
+    async onDeleteTemplate(){
+      
+      if(!confirm("Are you sure?"))
+        return;
+      
+      await this.deleteTemplate(this.selectedTemplate);
+      this.templates = await this.getConversionTemplates();
+    },
 
     onShowProcessingInfo(item: QueueItem){
 
@@ -273,16 +293,16 @@ export default defineComponent({
     },
 
     async onDeleteHwDecoderArg( arg: any) {
-      let itemIndex = this.selectedTemplate.hwDecoderArguments.indexOf(arg)
+      let itemIndex = this.selectedTemplate.inputArguments.indexOf(arg)
 
-      this.selectedTemplate.hwDecoderArguments.splice(itemIndex, 1)
+      this.selectedTemplate.inputArguments.splice(itemIndex, 1)
       await this.updateProcessorCommand();
     },
 
     async onDeleteHwEncoderArg(arg: any) {
-      let itemIndex = this.selectedTemplate.hwEncoderArguments.indexOf(arg)
+      let itemIndex = this.selectedTemplate.outputArguments.indexOf(arg)
 
-      this.selectedTemplate.hwEncoderArguments.splice(itemIndex, 1)
+      this.selectedTemplate.outputArguments.splice(itemIndex, 1)
       await this.updateProcessorCommand();
       
     },
@@ -575,7 +595,63 @@ export default defineComponent({
     pad(num: number, size: number) {
         let s = "000000000" + num;
         return s.substr(s.length-size);
+      },
+    
+    async saveTemplate(template: any) {
+      let data = {
+        template 
       }
+      return fetch(`/Home/AddConversionTemplate/`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify(data)})
+          .then(async (response) => {
+            if (response.ok) {
+              return response.json();
+            }
+            let errorBody = "";
+            await response.text().then(body => {
+              errorBody = body;
+            });
+            throw new Error(errorBody);
+          }).then(async value => {
+            return value;
+          }).catch(error => {
+            alert(error);
+            return undefined;
+          });
+
+    },
+
+    async deleteTemplate(template: any) {
+      let data = {
+        template 
+      }
+      return fetch(`/Home/DeleteConversionTemplate/`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify(data)})
+          .then(async (response) => {
+            if (response.ok) {
+              return response.json();
+            }
+            let errorBody = "";
+            await response.text().then(body => {
+              errorBody = body;
+            });
+            throw new Error(errorBody);
+          }).then(async value => {
+            return value;
+          }).catch(error => {
+            alert(error);
+            return undefined;
+          });
+
+    }
   }
   
 });
@@ -796,6 +872,8 @@ export default defineComponent({
           </select>
           
           <button v-on:click="onProcessFile" class="btn btn-sm btn-primary"> Process </button>
+          <button v-on:click="onSaveTemplate" class="ms-2 btn btn-sm btn-secondary"> Save as new </button>
+          <button v-on:click="onDeleteTemplate" class="ms-2 btn btn-sm btn-danger"> Delete this template </button>
         </div>
       </div>
     </div>
@@ -829,7 +907,7 @@ export default defineComponent({
           
           <div class="grid template-grid">
             <div class="mt-2">
-              <small class="text-uppercase fw-bold">HW Decoder Arguments</small>
+              <small class="text-uppercase fw-bold">Input Arguments</small>
               <div class="form-check" >
                 <input v-model="selectedTemplate.useHardwareDecoding" :disabled="!overrideTemplate" :class="{ 'disabled': !overrideTemplate, 'form-check-input':true }" type="checkbox" value="" id="checkOverrideTemplate">
                 <label class="form-check-label" for="checkOverrideTemplate">
@@ -838,7 +916,7 @@ export default defineComponent({
               </div>
               
               <div >
-                <div v-for="arg in selectedTemplate.hwDecoderArguments">
+                <div v-for="arg in selectedTemplate.inputArguments">
                    <div class="input-group input-group-sm mb-1">
                      <span class="input-group-text"  >{{arg.type}}</span>
                      <input type="text" :disabled="!overrideTemplate" :class="{ 'disabled': !overrideTemplate, 'form-control':true }" v-model="arg.argument"   >
@@ -848,7 +926,7 @@ export default defineComponent({
                    </div>
                 </div>
 
-                <button v-if="overrideTemplate" v-on:click="showAddTemplateArgumentModal(selectedTemplate.hwDecoderArguments)"  class="btn btn-outline-secondary">
+                <button v-if="overrideTemplate" v-on:click="showAddTemplateArgumentModal(selectedTemplate.inputArguments)"  class="btn btn-outline-secondary">
                   <span class="bi bi-plus-circle"> </span>
                 </button>
               </div>
@@ -856,7 +934,7 @@ export default defineComponent({
             </div>
             
             <div class="mt-2">
-              <small class="text-uppercase fw-bold">Encoder Arguments</small>
+              <small class="text-uppercase fw-bold">Output Arguments</small>
               <div class="form-check">
                 <input v-model="selectedTemplate.useHardwareEncoding" :disabled="!overrideTemplate" :class="{ 'disabled': !overrideTemplate, 'form-check-input':true }" type="checkbox" value="" id="checkOverrideTemplate">
                 <label class="form-check-label" for="checkOverrideTemplate">
@@ -865,7 +943,7 @@ export default defineComponent({
               </div>
 
               <div>
-              <div v-for="arg in selectedTemplate.hwEncoderArguments">
+              <div v-for="arg in selectedTemplate.outputArguments">
                 <div class="input-group input-group-sm mb-1">
                   <span class="input-group-text"  >{{arg.type}}</span>
                   <input type="text" :disabled="!overrideTemplate" :class="{ 'disabled': !overrideTemplate, 'form-control':true }" v-model="arg.argument"   >
@@ -875,7 +953,7 @@ export default defineComponent({
                 </div> 
                </div>
 
-                <button  v-if="overrideTemplate" v-on:click="showAddTemplateArgumentModal(selectedTemplate.hwEncoderArguments)" class="btn btn-outline-secondary">
+                <button  v-if="overrideTemplate" v-on:click="showAddTemplateArgumentModal(selectedTemplate.outputArguments)" class="btn btn-outline-secondary">
                   <span class="bi bi-plus-circle"> </span>
                 </button> 
                 
@@ -884,25 +962,25 @@ export default defineComponent({
             </div>
             
             
-            <div :class="{ 'disabled': !overrideTemplate }">
-              <div class="mt-2">
-              <small class="text-uppercase fw-bold">Decoder Arguments (software)</small>
-                <div v-for="arg in selectedTemplate.decoderArguments">
-                  <div class="input-group input-group-sm mb-1">
-                    <span class="input-group-text"  >{{arg.type}}</span>
-                    <input type="text" :disabled="!overrideTemplate" :class="{ 'disabled': !overrideTemplate, 'form-control':true }" v-model="arg.argument"   >
-                    <button  type="button" v-on:click="onDeleteGenericArg(arg)" :disabled="!overrideTemplate" :class="{'template-arg-delete':true, 'btn':true, 'btn-danger':true, 'disabled': !overrideTemplate, 'form-control':true }">
-                      <span class="bi bi-trash-fill"> </span>
-                    </button>  
-                  </div>
-                </div>
+<!--            <div :class="{ 'disabled': !overrideTemplate }">-->
+<!--              <div class="mt-2">-->
+<!--              <small class="text-uppercase fw-bold">Decoder Arguments (software)</small>-->
+<!--                <div v-for="arg in selectedTemplate.decoderArguments">-->
+<!--                  <div class="input-group input-group-sm mb-1">-->
+<!--                    <span class="input-group-text"  >{{arg.type}}</span>-->
+<!--                    <input type="text" :disabled="!overrideTemplate" :class="{ 'disabled': !overrideTemplate, 'form-control':true }" v-model="arg.argument"   >-->
+<!--                    <button  type="button" v-on:click="onDeleteGenericArg(arg)" :disabled="!overrideTemplate" :class="{'template-arg-delete':true, 'btn':true, 'btn-danger':true, 'disabled': !overrideTemplate, 'form-control':true }">-->
+<!--                      <span class="bi bi-trash-fill"> </span>-->
+<!--                    </button>  -->
+<!--                  </div>-->
+<!--                </div>-->
 
-                <button v-if="overrideTemplate" v-on:click="showAddTemplateArgumentModal(selectedTemplate.decoderArguments)" class="btn btn-outline-secondary">
-                  <span class="bi bi-plus-circle"> </span>
-                </button>
-                
-              </div>
-            </div>
+<!--                <button v-if="overrideTemplate" v-on:click="showAddTemplateArgumentModal(selectedTemplate.decoderArguments)" class="btn btn-outline-secondary">-->
+<!--                  <span class="bi bi-plus-circle"> </span>-->
+<!--                </button>-->
+<!--                -->
+<!--              </div>-->
+<!--            </div>-->
           </div>
 
         </div>

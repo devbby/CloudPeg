@@ -5,7 +5,6 @@
     <option name="LAUNCH_PROFILE_NAME" value="http" />
     <option name="USE_MONO" value="0" />
     <option name="RUNTIME_ARGUMENTS" value="" />
-    <browser name="78869554-eecb-480e-ab2b-eb46a9298103" with-js-debugger="true" />
     <option name="GENERATE_APPLICATIONHOST_CONFIG" value="1" />
     <option name="SHOW_IIS_EXPRESS_OUTPUT" value="0" />
     <option name="SEND_DEBUG_REQUEST" value="1" />

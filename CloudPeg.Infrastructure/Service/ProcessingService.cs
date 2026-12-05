@@ -2,6 +2,7 @@ using CloudPeg.Application.Command;
 using CloudPeg.Application.Service;
 using CloudPeg.Application.Utility;
 using CloudPeg.Domain.Model;
+using CloudPeg.Domain.Model.CodecArguments;
 using FFMpegCore;
 using FFMpegCore.Arguments;
 using FFMpegCore.Enums;
@@ -76,46 +77,49 @@ public class ProcessingService : IProcessingService
         var outputName = itemToProcess.ProcessRequest.Resource.BaseName.Split(itemToProcess.ProcessRequest.Resource.Extension)[0] 
                          + " "+itemToProcess.ProcessRequest.Template.EncoderVideoCodec+".mkv";
         var inputPath = itemToProcess.ProcessRequest.Resource.RealPath;
-        if(itemToProcess.ProcessRequest.IsSample)
-        {
-            var info = new FileInfo(itemToProcess.ProcessRequest.Resource.RealPath);
-            var subOutputName = Path.Join(info.Directory.FullName, info.Name.Split(info.Extension)[0] + "_sample" + info.Extension);
-            // await FFMpeg.SubVideoAsync(item.ProcessRequest.Resource.RealPath,
-            //     subOutputName,
-            //     TimeSpan.FromMinutes(20),
-            //     TimeSpan.FromMinutes(25)
-            // );
-
-
-
-
-
-            var sampleProcessor = FFMpegArguments
-                .FromFileInput(inputPath, true, options =>
-                {
-                    options.WithCustomArgument("-ss 00:05:50");
-                    options.WithCustomArgument("-t 00:05:00");
-
-                })
-                .OutputToFile(subOutputName, true, options =>
-                {
-                    options.WithCustomArgument("-map 0");
-                    options.WithCustomArgument("-c copy");
-                    
-                })
-                .NotifyOnProgress((percentage) =>
-                {
-                    Console.WriteLine($"Creating sample: {percentage}%");
-
-                }, TimeSpan.FromMinutes(sampleDuration))
-                .CancellableThrough(itemToProcess.ProcessRequest.Token);
-            
-            var sampleFfmpegLine = $"ffmpeg {sampleProcessor.Arguments} ";
-            Console.WriteLine(sampleFfmpegLine);
-            await sampleProcessor.ProcessAsynchronously();
-            inputPath = subOutputName;
-            outputName = itemToProcess.ProcessRequest.Resource.BaseName.Split(itemToProcess.ProcessRequest.Resource.Extension)[0] + " "+itemToProcess.ProcessRequest.Template.EncoderVideoCodec+"_sample.mkv";
-        }
+        
+        
+        
+        // if(itemToProcess.ProcessRequest.IsSample)
+        // {
+        //     var info = new FileInfo(itemToProcess.ProcessRequest.Resource.RealPath);
+        //     var subOutputName = Path.Join(info.Directory.FullName, info.Name.Split(info.Extension)[0] + "_sample" + info.Extension);
+        //     // await FFMpeg.SubVideoAsync(item.ProcessRequest.Resource.RealPath,
+        //     //     subOutputName,
+        //     //     TimeSpan.FromMinutes(20),
+        //     //     TimeSpan.FromMinutes(25)
+        //     // );
+        //
+        //
+        //
+        //
+        //
+        //     var sampleProcessor = FFMpegArguments
+        //         .FromFileInput(inputPath, true, options =>
+        //         {
+        //             options.WithCustomArgument("-ss 00:05:50");
+        //             options.WithCustomArgument("-t 00:05:00");
+        //
+        //         })
+        //         .OutputToFile(subOutputName, true, options =>
+        //         {
+        //             options.WithCustomArgument("-map 0");
+        //             options.WithCustomArgument("-c copy");
+        //             
+        //         })
+        //         .NotifyOnProgress((percentage) =>
+        //         {
+        //             Console.WriteLine($"Creating sample: {percentage}%");
+        //
+        //         }, TimeSpan.FromMinutes(sampleDuration))
+        //         .CancellableThrough(itemToProcess.ProcessRequest.Token);
+        //     
+        //     var sampleFfmpegLine = $"ffmpeg {sampleProcessor.Arguments} ";
+        //     Console.WriteLine(sampleFfmpegLine);
+        //     await sampleProcessor.ProcessAsynchronously();
+        //     inputPath = subOutputName;
+        //     outputName = itemToProcess.ProcessRequest.Resource.BaseName.Split(itemToProcess.ProcessRequest.Resource.Extension)[0] + " "+itemToProcess.ProcessRequest.Template.EncoderVideoCodec+"_sample.mkv";
+        // }
         
         var processor = GetArgumentProcessor(itemToProcess);
 
@@ -131,72 +135,111 @@ public class ProcessingService : IProcessingService
 
     private static FFMpegArgumentProcessor GetArgumentProcessor(ProcessingInfo itemToProcess  )
     {
-        var outputName = itemToProcess.ProcessRequest.Resource.BaseName.Split(itemToProcess.ProcessRequest.Resource.Extension)[0] 
-                         + " "+itemToProcess.ProcessRequest.Template.EncoderVideoCodec+".mkv";
+        var outputName =
+            itemToProcess.ProcessRequest.Resource.BaseName.Split(itemToProcess.ProcessRequest.Resource.Extension)[0]
+            + " " + itemToProcess.ProcessRequest.Template.EncoderVideoCodec;
+        
+        outputName = outputName + (itemToProcess.ProcessRequest.IsSample ? ".sample." : "") + ".mkv";
         
         string inputPath = itemToProcess.ProcessRequest.Resource.RealPath;
         ConversionTemplate template = itemToProcess.ProcessRequest.Template;
         var processor = FFMpegArguments
             .FromFileInput(inputPath, true, options =>
             {
+
+                if (itemToProcess.ProcessRequest.IsSample)
+                {
+                    options.WithCustomArgument("-ss 00:05:50");
+                    options.WithCustomArgument("-t 00:05:00");
+                }
                 
                 // options.WithVideoCodec(item.ProcessRequest.MediaInfo.PrimaryVideoStream.CodecName);
                 
                 if (template.UseHardwareDecoding)
                 {
+                    var hasDevice = Enum.TryParse<HardwareAccelerationDevice>(template.HwDevice, out var device);
                     options.WithHardwareAcceleration(
-                        Enum.Parse<HardwareAccelerationDevice>(template.HwDevice));
+                        hasDevice ? device : HardwareAccelerationDevice.Auto);
 
-                    if(template.HwDecoderArguments != null)
-                    {
-                        foreach (var argument in template.HwDecoderArguments)
-                        {
-                            options.WithCustomArgument(argument.Argument);
-                        }
-                    }
+                    
                     // options.WithCustomArgument("-hwaccel_output_format vaapi");
                     // options.WithCustomArgument("-vaapi_device /dev/dri/renderD128");
                     
                     // options.WithVideoCodec(mediaInfo.Format.FormatLongName);
                     // options.Resize(1280, 720);
                 }
-                if(template.DecoderArguments != null)
+                
+                if(template.InputArguments != null)
                 {
-                    foreach (var argument in template.DecoderArguments)
+                    foreach (var argument in template.InputArguments)
                     {
                         options.WithCustomArgument(argument.Argument);
                     }
                 }
                 
+                // if(template.DecoderArguments != null)
+                // {
+                //     foreach (var argument in template.DecoderArguments)
+                //     {
+                //         options.WithCustomArgument(argument.Argument);
+                //     }
+                // }
+                
             })
             .OutputToFile(Path.Join(itemToProcess.ProcessRequest.ParentDir, outputName),true, options =>
             {
+                // map streams
+                options.SelectStreams(
+                    itemToProcess.ProcessRequest.VideoStreams
+                        .Union(itemToProcess.ProcessRequest.AudioStreams)
+                        .Union(itemToProcess.ProcessRequest.SubtitleStreams)
+                    // item.ProcessRequest.MediaInfo.VideoStreams.Select(x=>x.Index)
+                    // .Union(item.ProcessRequest.MediaInfo.AudioStreams.Select(x=>x.Index)
+                    // .Union(item.ProcessRequest.MediaInfo.SubtitleStreams.Select(x=>x.Index))
+                    // )
+                );
                 
-                if (template.UseHardwareEncoding)
-                {
-                    if(template.HwEncoderArguments != null)
-                        foreach (var argument in template.HwEncoderArguments)
-                        {
-                            if (argument is IScaleCodecArgument scaleArg)
-                            {
-                                if(itemToProcess.ProcessRequest.MediaInfo?.PrimaryVideoStream.Height == scaleArg.Height && 
-                                   itemToProcess.ProcessRequest.MediaInfo?.PrimaryVideoStream.Width == scaleArg.Width)
-                                {
-                                    Console.WriteLine("Skipping scale filter, original and target size match!");
-                                    options.WithCustomArgument(scaleArg.GetScalelessArgument());
-                                    continue;
-                                }
-                            }
-                            options.WithCustomArgument(argument.Argument);
-                        }
-                }
-                
-                options.WithCustomArgument("-ac 2");
                 options
                     // .WithVideoCodec("hevc_vaapi")
                     .WithVideoCodec(template.EncoderVideoCodec)
                     .WithAudioCodec("libopus")
-                    .ForceFormat("matroska");          
+                    .ForceFormat("matroska");     
+                
+                options.WithCustomArgument("-ac 2");
+                
+                
+                if (template.UseHardwareEncoding)
+                {
+                    
+                }
+                
+                if(template.OutputArguments != null)
+                {
+                    foreach (var argument in template.OutputArguments)
+                    {
+                        if (argument is IScaleCodecArgument scaleArg)
+                        {
+                            if (itemToProcess.ProcessRequest.MediaInfo?.PrimaryVideoStream.Height ==
+                                scaleArg.Height &&
+                                itemToProcess.ProcessRequest.MediaInfo?.PrimaryVideoStream.Width == scaleArg.Width)
+                            {
+                                Console.WriteLine("Skipping scale filter, original and target size match!");
+                                options.WithCustomArgument(scaleArg.GetScalelessArgument());
+                            }
+                            else
+                            {
+                                options.WithCustomArgument(scaleArg.GetScaledArgument());
+                            }
+                            continue;
+                        }
+                        else
+                        {
+                            options.WithCustomArgument(argument.Argument);
+                        }
+                    }
+                }
+                
+                   
                 // .WithVideoFilters(filter =>
                 // {
                 //     // software only filters
@@ -219,21 +262,14 @@ public class ProcessingService : IProcessingService
                 
                 
                 
-                options.SelectStreams(
-                    itemToProcess.ProcessRequest.VideoStreams
-                        .Union(itemToProcess.ProcessRequest.AudioStreams)
-                        .Union(itemToProcess.ProcessRequest.SubtitleStreams)
-                    // item.ProcessRequest.MediaInfo.VideoStreams.Select(x=>x.Index)
-                    // .Union(item.ProcessRequest.MediaInfo.AudioStreams.Select(x=>x.Index)
-                    // .Union(item.ProcessRequest.MediaInfo.SubtitleStreams.Select(x=>x.Index))
-                    // )
-                );
                 
-                foreach (var argument in template.HwEncoderArguments)
-                {
-                    options.WithCustomArgument(argument.Argument);
-                }
+                
+                // foreach (var argument in template.HwEncoderArguments)
+                // {
+                //     options.WithCustomArgument(argument.Argument);
+                // }
             })
+            .WithLogLevel(FFMpegLogLevel.Error) 
             .NotifyOnProgress((percentage) =>
             {
                 if (itemToProcess.ProcessRequest.ProcessingStarted == default)
