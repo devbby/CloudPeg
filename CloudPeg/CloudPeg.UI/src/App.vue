@@ -734,10 +734,11 @@ export default defineComponent({
                       
                         <div>
                           <template v-for="video in selectedItem?.mediaInfo?.videoStreams" >
-                            <input type="checkbox" class="video-toggle btn-check" :index="video.index" :id="'btn-video-check-'+video.index" checked :value="video" autocomplete="off">
+                            <input type="checkbox" class="video-toggle btn-check" :index="video.index" 
+                                   :id="'btn-video-check-'+video.index" checked :value="video" autocomplete="off">
                             <label class="btn btn-sm ms-1" :for="'btn-video-check-'+video.index">
                               <span class=" bi bi-film me-2"></span>
-                              {{ video.index }}. {{ video.language }}</label>
+                              {{ video.index }} - Lang:{{ video.language }} - {{ video.bitDepth }}-bit - {{video.pixelFormat}} - BR:{{video.bitRate}}</label>
                           </template>
                         </div>
                         
