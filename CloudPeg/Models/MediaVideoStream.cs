@@ -1,3 +1,4 @@
+using CloudPeg.Helper;
 using FFMpegCore;
 
 namespace CloudPeg.Models;
@@ -28,7 +29,17 @@ public class MediaVideoStream
         Height = video.Height;
         FrameRate = video.FrameRate;
         Language = video.Language;
+        PixelFormat = video.PixelFormat;
+        PixelFormatBitDepth = PixelFormatHelper.GetBitDepthFromPixelFormat(video.PixelFormat);
+        BitDepth = video.BitDepth;
+        BitRate = video.BitRate;
     }
 
-    
+    public long BitRate { get; set; }
+
+    public int? BitDepth { get; set; }
+
+    public int? PixelFormatBitDepth { get; set; }
+
+    public string PixelFormat { get; set; }
 }
